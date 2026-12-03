@@ -51,11 +51,12 @@ def seed_if_empty() -> None:
         if count:
             conn.commit()
             return
-        _fill_media(conn, "主存卡", 12, 4, "是", 2)
+        # 主存卡扩到 20 个数据块，使物18 成为正常在用块（题本冻标册18 的标的）
+        _fill_media(conn, "主存卡", 20, 4, "是", 2)
         _fill_media(conn, "副卡", 8, 3, "否", None)
         conn.execute(
-            "INSERT INTO block_rules(pick, exhausted, soft_limit, scrub, wear_limit) VALUES (?,?,?,?,?)",
-            ("最小空闲号", "拒写", 3, "入队擦", 5),
+            "INSERT INTO block_rules(pick, exhausted, soft_limit, scrub, wear_limit, freeze_mark) VALUES (?,?,?,?,?,?)",
+            ("最小空闲号", "拒写", 3, "入队擦", 5, "拒绝"),
         )
         conn.commit()
     finally:

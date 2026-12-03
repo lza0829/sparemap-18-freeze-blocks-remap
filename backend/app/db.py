@@ -97,7 +97,12 @@ def init_schema(conn: sqlite3.Connection) -> None:
           exhausted TEXT NOT NULL,
           soft_limit INTEGER NOT NULL,
           scrub TEXT NOT NULL,
-          wear_limit INTEGER NOT NULL
+          wear_limit INTEGER NOT NULL,
+          freeze_mark TEXT NOT NULL DEFAULT '拒绝'
         );
         """
     )
+    # 旧库补列：冻结中的标坏口径（允许 / 拒绝），缺省拒绝
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(block_rules)").fetchall()}
+    if "freeze_mark" not in cols:
+        conn.execute("ALTER TABLE block_rules ADD COLUMN freeze_mark TEXT NOT NULL DEFAULT '拒绝'")

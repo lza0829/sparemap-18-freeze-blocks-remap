@@ -3,19 +3,24 @@ import { api } from "../api";
 
 export default function Bad() {
   const [rows, setRows] = useState([]);
-  const [phys, setPhys] = useState(4);
+  const [phys, setPhys] = useState(18);
   const [err, setErr] = useState("");
+  const [receipt, setReceipt] = useState("");
 
   const load = () => api("/坏块").then(setRows).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
 
   const act = async (path) => {
     setErr("");
+    setReceipt("");
     try {
-      await api(path, { method: "POST", body: JSON.stringify({ phys_no: Number(phys) }) });
+      const row = await api(path, { method: "POST", body: JSON.stringify({ phys_no: Number(phys) }) });
+      setReceipt(`回执成功：物${row.phys_no} 现为「${row.kind}」`);
       await load();
     } catch (e) {
+      setReceipt(`回执失败：${e.message}`);
       setErr(e.message);
+      await load();
     }
   };
 
@@ -27,6 +32,7 @@ export default function Bad() {
         <button onClick={() => act("/坏块/标记")}>标成已坏</button>
         <button className="ghost" onClick={() => act("/坏块/软错清零")}>软错清零</button>
       </div>
+      {receipt && <p className={err ? "err" : "tag"}>{receipt}</p>}
       {err && <p className="err">{err}</p>}
       <table>
         <thead><tr><th>物理号</th><th>软错</th><th>块上数据</th></tr></thead>

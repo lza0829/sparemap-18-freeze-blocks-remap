@@ -169,10 +169,14 @@ def read_lba(conn, lba: int, soft: bool = False) -> dict:
 
 def write_lba(conn, lba: int, payload: str, cut: bool) -> dict:
     media = media_one(conn)
-    if media["frozen"] == "是" and not cut:
-        mapped = map_of(conn, media["id"], lba)
-        block = block_at(conn, media["id"], mapped["phys_no"]) if mapped else None
-        if block and block["kind"] == "已坏":
+    if media["frozen"] == "是":
+        mapped0 = map_of(conn, media["id"], lba)
+        block0 = block_at(conn, media["id"], mapped0["phys_no"]) if mapped0 else None
+        # 半截水位（cut）在冻结中一律拒写，保证“冻标半18同回”：先于任何落库
+        if cut:
+            raise HTTPException(409, "介质冻结中，半截拒写")
+        # 仍冻时对已坏逻辑号试写，须按冻结拒绝迁写
+        if block0 and block0["kind"] == "已坏":
             raise HTTPException(409, "映射已冻结，拒迁")
     mapped = map_of(conn, media["id"], lba)
     if mapped is None:
@@ -264,6 +268,9 @@ def mark_bad(conn, phys_no: int) -> dict:
     block = block_at(conn, media["id"], phys_no)
     if block is None:
         raise HTTPException(404, "物理块不在")
+    # 冻结中的标坏口径由块规 freeze_mark 唯一决定：拒绝则整笔回退，且不得顺带解冻
+    if media["frozen"] == "是" and rules_one(conn)["freeze_mark"] == "拒绝":
+        raise HTTPException(409, "介质冻结中，拒绝标坏")
     if block["kind"] == "已坏":
         raise HTTPException(409, "这块已经是坏块")
     conn.execute("UPDATE blocks SET kind='已坏' WHERE id=?", (block["id"],))
